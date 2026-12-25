@@ -2,36 +2,82 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Image showcase</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Image comparison</title>
 <style>
-  * { box-sizing: border-box; }
-  body { margin: 0; background: #16181c; }
-  main {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 24px;
-    height: 100vh;
-    padding: 24px;
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; overscroll-behavior: none; }
+  #stage {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    cursor: ew-resize;
+    touch-action: none; /* the page handles the drag, not the browser */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
-  img {
+  #stage img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
-    min-width: 0;
-    min-height: 0;
-    object-fit: contain; /* whole image visible, never cropped */
-    color: #d5d8de;      /* alt text colour if a file is missing */
+    object-fit: contain; /* use "cover" to fill the screen and crop the edges */
+    background: #000;
+    color: #ddd;
+    pointer-events: none;
   }
-  /* Stack the images on narrow or portrait screens */
-  @media (max-width: 700px), (orientation: portrait) {
-    main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  #line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: #fff;
+    box-shadow: 0 0 6px rgba(0, 0, 0, .6);
+    pointer-events: none;
   }
 </style>
 </head>
 <body>
-<main>
-  <img src="img1.jpg" alt="Test image 1">
-  <img src="img2.jpg" alt="Test image 2">
-</main>
+<div id="stage">
+  <img src="img2.jpg" alt="Test image 2" draggable="false">
+  <img src="img1.jpg" alt="Test image 1" draggable="false" id="top">
+  <div id="line" hidden></div>
+</div>
+<script>
+  const stage = document.getElementById('stage');
+  const topImg = document.getElementById('top');
+  const line = document.getElementById('line');
+
+  // 0 = only img1. Dragging right (up to 1) uncovers img2 from the left edge,
+  // dragging left (down to -1) uncovers it from the right edge.
+  let pos = 0;
+  let drag = null;
+
+  function show(value) {
+    pos = Math.max(-1, Math.min(1, value));
+    const left = Math.max(pos, 0) * 100;
+    const right = Math.max(-pos, 0) * 100;
+    topImg.style.clipPath = `inset(0 ${right}% 0 ${left}%)`;
+    line.style.left = (pos > 0 ? left : 100 - right) + '%';
+    line.hidden = pos === 0 || Math.abs(pos) === 1;
+  }
+
+  stage.addEventListener('pointerdown', e => {
+    if (drag || e.button !== 0) return;
+    drag = { id: e.pointerId, x: e.clientX, pos };
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove', e => {
+    if (drag && e.pointerId === drag.id) {
+      show(drag.pos + (e.clientX - drag.x) / stage.clientWidth);
+    }
+  });
+  const end = e => { if (drag && e.pointerId === drag.id) drag = null; };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
+
+  show(0);
+</script>
 </body>
 </html>
